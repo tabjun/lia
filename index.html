@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>LIA 연맹기차 VIP 사다리타기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#161e3a;color:#fcf4e2;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:1000px;margin:auto;padding:20px 16px 32px}
+h1{font-size:24px;margin:0;color:#f3c45c}h2{font-size:19px;margin:26px 0 8px;color:#f3c45c}
+#sub{margin:4px 0 14px;color:#d7c8a0}
+#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.res{padding:10px 14px;border-radius:12px;background:#fcf4e2;color:#281e16;min-width:0}
+.res small{display:block;font-size:14px;color:#6b5a48}.res b{display:block;font-size:20px;overflow-wrap:anywhere}
+.bar{display:flex;gap:8px;margin:12px 0 0}
+button{font:inherit;font-weight:700;padding:10px 16px;border-radius:10px;border:1px solid #f3c45c;background:transparent;color:#f3c45c;cursor:pointer}
+#go{background:#f3c45c;color:#281e16;flex:0 1 auto}
+button:focus-visible,g.p:focus-visible{outline:3px solid #fff}
+.wrap{overflow-x:auto;background:#1e274a;border-radius:12px}
+svg{display:block;margin:auto}
+.rail{stroke:#6b76a5;stroke-width:3;stroke-linecap:round}
+.path{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.p{cursor:pointer}.p circle{fill:#be8c32}
+.nm{height:100%;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:14px;line-height:1.25;color:#fcf4e2;word-break:keep-all;overflow-wrap:anywhere}
+.nm span{max-width:100%}.p.on .nm{color:#f3c45c;font-weight:700}
+.end{fill:#98a2cc;font-size:14px;text-anchor:middle}.end.win{fill:#f3c45c;font-weight:700;font-size:17px}
+.num{fill:#161e3a;font-size:13px;font-weight:700;text-anchor:middle}
+.info{margin-top:8px;color:#d7c8a0;font-size:14px}.info p{margin:2px 0}
+</style></head><body><main>
+<h1 id="title">LIA 연맹기차 VIP 사다리타기</h1><p id="sub">불러오는 중…</p>
+<div id="results" aria-live="polite"></div>
+<div class="bar"><button id="go" hidden>당첨 결과 한번에 보기</button><button id="reset" hidden>지우기</button></div>
+<div id="ladders"></div>
+</main><script>
+const $=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg",Q=new URLSearchParams(location.search),STILL=Q.has("still");
+if(STILL)document.querySelector("main").style.maxWidth="none";
+const el=(t,a={},s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(s!=null)e.textContent=s;return e};
+const h=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
+function trace(rows,c,x,y0,rh,y1){const p=[[x(c),y0]];rows.forEach((r,i)=>{const y=y0+(i+1)*rh;let n=c;if(r.includes(c))n=c+1;else if(r.includes(c-1))n=c-1;if(n!==c){p.push([x(c),y],[x(n),y]);c=n}});p.push([x(c),y1]);return{end:c,p}}
+function ladder(d,wrap,out){
+ const n=d.names.length,avail=Math.max(280,wrap.clientWidth),gap=Math.max(66,Math.min(110,(avail-16)/n)),W=Math.max(avail,gap*n+16),
+ off=(W-gap*(n-1))/2,x=i=>off+i*gap,rh=Math.max(13,Math.min(24,400/d.rows.length)),lab=78,top=lab+36,bot=top+rh*(d.rows.length+1),H=bot+38;
+ const s=el("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":d.label+" 사다리"});
+ for(let i=0;i<n;i++)s.append(el("line",{class:"rail",x1:x(i),x2:x(i),y1:top,y2:bot}));
+ d.rows.forEach((r,j)=>r.forEach(c=>s.append(el("line",{class:"rail",x1:x(c),x2:x(c+1),y1:top+(j+1)*rh,y2:top+(j+1)*rh}))));
+ const layer=el("g");s.append(layer);let token=0;const gs=[];
+ const clear=()=>{token++;layer.replaceChildren();gs.forEach(e=>e.classList.remove("on"));out.textContent="?"};
+ function run(i,follow){clear();const my=token,t=trace(d.rows,i,x,top,rh,bot),win=t.end===d.prize;gs[i].classList.add("on");
+  const p=el("polyline",{class:"path",points:t.p.map(q=>q.join()).join(" "),stroke:win?"#f3c45c":"#6fc3df"});layer.append(p);
+  const done=()=>{p.style.strokeDasharray="none";out.textContent=win?`🎉 ${i+1}번 ${d.names[i]}님 당첨!`:`${i+1}번 ${d.names[i]}님 꽝`};
+  if(STILL||matchMedia("(prefers-reduced-motion: reduce)").matches)return done();
+  const L=p.getTotalLength(),t0=performance.now();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;out.textContent="내려가는 중…";
+  const step=()=>{if(my!==token)return;const f=Math.min(1,(performance.now()-t0)/3500);p.style.strokeDashoffset=L*(1-f);
+   wrap.scrollLeft=p.getPointAtLength(L*f).x-avail/2;f<1?requestAnimationFrame(step):done()};step()}
+ d.names.forEach((nm,i)=>{const g=el("g",{class:"p",tabindex:0,role:"button","aria-label":`${i+1}번 ${nm} 사다리 타기`});
+  const f=el("foreignObject",{x:x(i)-gap/2+3,y:4,width:gap-6,height:lab}),b=h("div","nm");b.append(h("span","",nm));f.append(b);
+  g.append(el("rect",{x:x(i)-gap/2,y:0,width:gap,height:top,fill:"transparent"}),f,el("circle",{cx:x(i),cy:top-15,r:12}),el("text",{class:"num",x:x(i),y:top-10},i+1),el("title",{},nm));
+  g.onclick=()=>run(i);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();run(i)}};gs.push(g);s.append(g);
+  s.append(el("text",{class:"end"+(i===d.prize?" win":""),x:x(i),y:bot+25},i===d.prize?"당첨":"꽝"))});
+ wrap.replaceChildren(s);clear();
+ const w=d.names.findIndex((_,i)=>trace(d.rows,i,x,top,rh,bot).end===d.prize);
+ return{win:()=>run(w),clear}}
+(async()=>{let id=Q.get("d")||"";
+ try{if(!id)id=(await(await fetch(`data/latest.json?t=${Date.now()}`,{cache:"no-store"})).json()).id;
+  const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10);if(!id||id.slice(0,10)<today){$("sub").textContent="추첨이 종료되어 페이지를 닫았어요. 다음 추첨 때 다시 열려요.";return}if(!/^[\w-]{1,40}$/.test(id))throw 0;const r=await fetch(`data/${id}.json?t=${Date.now()}`,{cache:"no-store"});if(!r.ok)throw 0;const D=await r.json();
+  $("title").textContent=D.title;$("sub").textContent=D.sub;const parts=[];
+  for(const k of["am","pm"]){const d=D.draws[k];if(!d&&!D.draws.am)continue;
+   const c=h("div","res"),out=h("b","","?");c.append(h("small","",d?d.label:"밤 22:00 열차"),out);$("results").append(c);
+   if(!d){out.textContent="21:55 마감 후 추첨";continue}
+   const w=h("div","wrap"),inf=h("div","info");d.info.forEach(t=>inf.append(h("p","",t)));
+   $("ladders").append(h("h2","",`${d.label} · 후보 ${d.names.length}명`),w,inf);parts.push([d,w,out])}
+  let L;const draw=()=>{L=parts.map(p=>ladder(...p));if(STILL)L.forEach(l=>l.win())};draw();
+  if(!STILL){$("go").hidden=$("reset").hidden=false;$("go").onclick=()=>L.forEach(l=>l.win());$("reset").onclick=()=>L.forEach(l=>l.clear())}
+  let to,lw=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lw){lw=innerWidth;clearTimeout(to);to=setTimeout(draw,150)}});
+ }catch(e){$("sub").textContent="추첨 결과를 찾지 못했어요. 링크를 다시 확인해 주세요."}})();
+</script></body></html>
